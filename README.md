@@ -190,6 +190,10 @@ stateDiagram-v2
 
 Os *workers* usam **travas de execução** (`flock` e controle em banco) para impedir duas execuções simultâneas e um **heartbeat** para detectar cargas travadas.
 
+### Atualização incremental (sem reler o histórico)
+
+Para manter os dados em dia **sem releituras em massa**, uma rotina agendada (linha de comando) faz, a cada dia: (1) a leitura do que a Furk **alterou** ontem e hoje (`updatedAt`), o que traz correções retroativas de qualquer data; (2) uma varredura por **data de emissão** dos últimos dias, para completar o que a leitura por alteração possa deixar; (3) a reaplicação local das colunas da Furk na `bi_insight`. Uma segunda tarefa, leve e sem API, corrige a `bi_insight` a cada hora, depois das cargas do ERP. A Furk pode repetir itens entre páginas; o serviço detecta isso e relê a janela com páginas menores. Cada execução roda o **CheckBase** (cobertura diária, defasagem, divergência da `bi_insight`, jobs) e grava o resultado, exibido na tela **Saúde da base**. Classes: `IncrementalUpdateService`, `CheckBaseService` e `RotinaExecucaoRepository`.
+
 ## 6. Rebooking e webhook
 
 O **Rebooking** lê os bilhetes elegíveis no **GATE** (SQL Server, somente leitura), permite **prévia**, **envio à Furk** (com confirmação) e **exportação em XLSX**. O resultado é assíncrono e volta por **webhook**.
@@ -306,7 +310,7 @@ A documentação detalhada é disponibilizada somente aos clientes, mediante sol
 | **Operação** | Créditos elegíveis · Status Dinâmicos (Consulta localizador — procura primeiro no banco local e só depois na Furk —, Leitura, Rotina Contínua) · Reembolsos elegíveis · Sales (Leitura, Rotina Contínua) |
 | **Sincronização** | Consolidada · Consolidada Contínua · Consolidada Contínua Recursiva |
 | **Rebooking e Webhook** | Grade do GATE com lupa e filtros, prévia, envio e exportação XLSX · Monitor do webhook |
-| **Administração** | Usuários (somente perfil ADMIN) · Configurações · Auditoria (em desenvolvimento) |
+| **Administração** | Usuários (somente perfil ADMIN) · Configurações · **Saúde da base** (conferência automática dos dados, somente consulta) |
 | **Ajuda** | Guia do usuário (`public/guia.html`) |
 
 ## 10. Regras de negócio
@@ -417,7 +421,7 @@ O projeto traz **scripts de validação executáveis** em [`tools/`](tools/), se
 - O token JWT fica em `localStorage` no navegador. O `public/.htaccess` já define `Content-Security-Policy` (scripts somente do próprio site, sem `unsafe-inline`) e `Strict-Transport-Security`, o que reduz o impacto de um eventual XSS; migrar para *cookie* `HttpOnly` (com proteção CSRF) seria um próximo passo.
 - Não há suíte de testes automatizados em framework (PHPUnit); os scripts de `tools/` cobrem os cenários críticos.
 - Desativar um usuário derruba a sessão dele em até 30 s: o `JwtGuard` reconfirma o usuário no banco, com cache curto configurável (`SESSION_RECHECK_SECONDS`, opcional). A rotação de `JWT_SECRET` ainda não é automatizada.
-- As telas **Configurações** e **Auditoria** estão em desenvolvimento.
+- A tela **Configurações** está em desenvolvimento.
 - Executar `composer audit` e um teste de invasão antes de expor a aplicação real.
 
 ## 17. Desenvolvimento assistido por IA

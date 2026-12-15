@@ -5,7 +5,7 @@
     RewriteEngine On
 
     # Impedir acesso direto a pastas internas (código, migrações, docs, dependências)
-    RewriteRule ^(src|database|docs|vendor|storage|worker|aws|env_em_aws|novas_features|dump)/ - [F,L]
+    RewriteRule ^(src|database|docs|vendor|storage|worker|aws|env_em_aws|novas_features|dump|tools)/ - [F,L]
 
     # Permitir acesso direto a arquivos existentes (css, js, etc.)
     RewriteCond %{REQUEST_FILENAME} -f [OR]

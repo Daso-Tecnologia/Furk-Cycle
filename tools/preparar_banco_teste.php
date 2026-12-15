@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Somente linha de comando.'); }
 
 /*
  * Cria o esquema (migrations database/001..011) num MySQL de TESTE.

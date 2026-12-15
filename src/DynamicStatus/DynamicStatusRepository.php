@@ -34,6 +34,56 @@ final class DynamicStatusRepository
         return ['tickets' => $deletedTickets, 'segments' => $deletedSegments];
     }
 
+    /**
+     * Modo incremental (updatedAt): apaga SÓ os registros de mesma chave (companhia + bilhete + emissão) dos
+     * bilhetes recebidos, para regravá-los. Não toca em outras emissões do mesmo número (dado legítimo).
+     *
+     * @param array<int, array<string, mixed>> $tickets
+     */
+    public function deleteTicketRecords(array $tickets): int
+    {
+        $statement = $this->connection->prepare(
+            'DELETE FROM furkapi_bilhetes_aereos
+             WHERE ticket_number = :ticket_number
+               AND airline_code <=> :airline_code
+               AND issue_date <=> :issue_date'
+        );
+        $deleted = 0;
+        foreach ($tickets as $ticket) {
+            $id = $this->ticketId($ticket);
+            $number = $this->string($id['ticketNumber'] ?? null);
+            if ($number === null) {
+                continue;
+            }
+            $statement->execute([
+                'ticket_number' => $number,
+                'airline_code' => $this->string($id['airlineCode'] ?? null),
+                'issue_date' => $this->date($id['issueDate'] ?? null),
+            ]);
+            $deleted += $statement->rowCount();
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * Modo incremental: apaga os trechos dos números informados (serão regravados a partir do mesmo lote).
+     *
+     * @param list<string> $ticketNumbers
+     */
+    public function deleteSegmentsForTickets(array $ticketNumbers): int
+    {
+        $deleted = 0;
+        foreach (array_chunk(array_values(array_unique($ticketNumbers)), 500) as $chunk) {
+            $in = implode(',', array_fill(0, count($chunk), '?'));
+            $statement = $this->connection->prepare("DELETE FROM furkapi_bilhetes_segmentos WHERE ticket_number IN ($in)");
+            $statement->execute($chunk);
+            $deleted += $statement->rowCount();
+        }
+
+        return $deleted;
+    }
+
     /** @param array<int, array<string, mixed>> $tickets */
     public function insertTickets(array $tickets): int
     {

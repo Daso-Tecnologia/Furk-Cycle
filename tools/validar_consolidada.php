@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Somente linha de comando.'); }
 
 /*
  * Valida a Sincronização Consolidada em BLOCOS (src/Sync/SyncJobService.php): blocos e ordem das tabelas,

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Somente linha de comando.'); }
 
 /*
  * Validacao das BUSCAS do GATE (LIKE ... ESCAPE '!' + NOT IN/IN) contra o SQL Server real.

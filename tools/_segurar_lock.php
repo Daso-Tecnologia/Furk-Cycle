@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Somente linha de comando.'); }
 
 /*
  * Auxiliar do teste de "queda do PHP": adquire o lock da leitura manual e FICA PARADO

@@ -131,6 +131,7 @@ $pages = [
     '/rebookings.html' => 'rebookings.html',
     '/webhook.html' => 'webhook.html',
     '/configuracoes.html' => 'configuracoes.html',
+    '/saude-base.html' => 'saude-base.html',
     '/auditoria.html' => 'auditoria.html',
     '/usuarios.html' => 'usuarios.html',
     '/guia.html' => 'guia.html',

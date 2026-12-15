@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Somente linha de comando.'); }
 
 /*
  * Valida que os workers (disparados a cada minuto pelo Agendador) NÃO pegam o lock quando não há trabalho:

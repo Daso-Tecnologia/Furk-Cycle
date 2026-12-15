@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Somente linha de comando.'); }
 
 /*
  * Valida o Deploy 2 (leituras manuais): registro (furk_carga_manual), Interromper, orçamento de tempo, leitura parcial de

@@ -47,6 +47,8 @@ final class BiInsightSyncService
         private readonly Env $env,
         private readonly PDO $sourceConnection,
         private readonly ?PDO $targetConnection = null,
+        /** @var list<int> esperas (s) entre as novas tentativas em deadlock/timeout de bloqueio da bi_insight */
+        private readonly array $retrySeconds = [5, 15, 30],
     ) {
     }
 
@@ -57,6 +59,51 @@ final class BiInsightSyncService
      * @return array{source_table: string, source_column: string, target_column: string, keys: int, locator_keys: int, updated_rows: int}
      */
     public function sync(string $sourceTable, ?string $initialIssueDate = null, ?string $finalIssueDate = null): array
+    {
+        $mapping = self::MAPPING[$sourceTable] ?? throw new RuntimeException("Tabela-fonte não mapeada para bi_insight: {$sourceTable}.");
+
+        $periodKeys = null;
+        if ($initialIssueDate !== null && $finalIssueDate !== null) {
+            // O período só define QUAIS chaves (bilhetes) serão atualizadas. O valor de cada chave vem da
+            // tabela INTEIRA (vence a linha de maior `issue_date`): o mesmo bilhete pode ter várias linhas
+            // com emissões diferentes (dado legítimo da Furk). Se o valor viesse só das linhas da faixa lida,
+            // reler uma emissão antiga gravaria o status dela por cima do status da emissão mais recente
+            // (achado de 15/12/2026: ISSUED sobrescrevendo NO_SHOW/REFUNDED).
+            $periodKeys = $this->loadPeriodKeys($sourceTable, $mapping['source'], $mapping['null_clears'] ?? false, $initialIssueDate, $finalIssueDate);
+        }
+
+        return $this->execute($sourceTable, $periodKeys);
+    }
+
+    /**
+     * Atualiza a bi_insight só para os bilhetes informados (modo incremental por updatedAt): o valor de cada
+     * chave vem da tabela inteira (maior `issue_date`), como em sync().
+     *
+     * @param list<string> $ticketNumbers números como gravados na origem (com ou sem prefixo IATA)
+     * @return array{source_table: string, source_column: string, target_column: string, keys: int, locator_keys: int, updated_rows: int}
+     */
+    public function syncKeys(string $sourceTable, array $ticketNumbers): array
+    {
+        $mapping = self::MAPPING[$sourceTable] ?? throw new RuntimeException("Tabela-fonte não mapeada para bi_insight: {$sourceTable}.");
+        $keys = [];
+        foreach ($ticketNumbers as $number) {
+            $key = $this->stripIata(trim((string) $number));
+            if ($key !== '') {
+                $keys[$key] = true;
+            }
+        }
+        if ($keys === []) {
+            return ['source_table' => $sourceTable, 'source_column' => $mapping['source'], 'target_column' => $mapping['target'], 'keys' => 0, 'locator_keys' => 0, 'updated_rows' => 0];
+        }
+
+        return $this->execute($sourceTable, $keys);
+    }
+
+    /**
+     * @param array<string, true>|null $periodKeys null = todas as chaves da origem
+     * @return array{source_table: string, source_column: string, target_column: string, keys: int, locator_keys: int, updated_rows: int}
+     */
+    private function execute(string $sourceTable, ?array $periodKeys): array
     {
         $mapping = self::MAPPING[$sourceTable] ?? throw new RuntimeException("Tabela-fonte não mapeada para bi_insight: {$sourceTable}.");
         $sourceColumn = $mapping['source'];
@@ -77,11 +124,6 @@ final class BiInsightSyncService
             $sql .= " AND `{$sourceColumn}` IS NOT NULL";
         }
         $params = [];
-        if ($initialIssueDate !== null && $finalIssueDate !== null) {
-            $sql .= " AND `issue_date` BETWEEN :initial AND :final";
-            $params['initial'] = $initialIssueDate;
-            $params['final'] = $finalIssueDate;
-        }
         // Garante que a "última ocorrência vence" seja a mais recente (status atual),
         // já que algumas tabelas-fonte têm várias linhas por ticket_number.
         // A ordenação é ASC porque o mapa é sobrescrito a cada linha: a última
@@ -99,6 +141,9 @@ final class BiInsightSyncService
             }
             $key = $this->stripIata($ticketNumber);
             if ($key === '') {
+                continue;
+            }
+            if ($periodKeys !== null && !isset($periodKeys[$key])) {
                 continue;
             }
             $raw = $row[$sourceColumn] ?? null;
@@ -165,41 +210,58 @@ final class BiInsightSyncService
             $rows[] = ['L', (string) $locator, $value];
         }
 
-        $target->beginTransaction();
+        // A bi_insight é usada em paralelo (ETL do ERP): um UPDATE pode cair em deadlock (1213) ou timeout de
+        // bloqueio (1205). Nesses casos desfaz e tenta de novo (esperas em $retrySeconds); outros erros sobem.
+        $updatedByKey = 0;
+        $updatedByLocator = 0;
         try {
-            foreach (array_chunk($rows, 500) as $chunk) {
-                $placeholders = implode(',', array_fill(0, count($chunk), '(?, ?, ?)'));
-                $parameters = [];
-                foreach ($chunk as $row) {
-                    $parameters[] = $row[0];
-                    $parameters[] = $row[1];
-                    $parameters[] = $row[2];
+            for ($attempt = 0; ; $attempt++) {
+                $target->beginTransaction();
+                try {
+                    foreach (array_chunk($rows, 500) as $chunk) {
+                        $placeholders = implode(',', array_fill(0, count($chunk), '(?, ?, ?)'));
+                        $parameters = [];
+                        foreach ($chunk as $row) {
+                            $parameters[] = $row[0];
+                            $parameters[] = $row[1];
+                            $parameters[] = $row[2];
+                        }
+                        $insert = $target->prepare('INSERT INTO bi_sync_tmp (match_type, match_key, val) VALUES ' . $placeholders);
+                        $insert->execute($parameters);
+                    }
+
+                    $updatedByKey = (int) $target->exec(
+                        "UPDATE `bi_insight` b
+                         JOIN `bi_sync_tmp` t ON t.`match_type` = 'T' AND b.`tkt_num` = t.`match_key`
+                         SET b.`{$targetColumn}` = t.`val`"
+                    );
+
+                    // Linhas de reemissão do mesmo PNR (ex.: `GF2ZKL-1`): a chave `tkt_num`
+                    // exata (`GF2ZKL`) não as alcança; casa por `localizador` + prefixo do
+                    // `tkt_num` (`<locator>-%`). Não sobrepõe a atualização por chave exata.
+                    $updatedByLocator = (int) $target->exec(
+                        "UPDATE `bi_insight` b
+                         JOIN `bi_sync_tmp` t ON t.`match_type` = 'L'
+                           AND b.`localizador` = t.`match_key`
+                           AND b.`tkt_num` LIKE CONCAT(t.`match_key`, '-%')
+                         SET b.`{$targetColumn}` = t.`val`"
+                    );
+
+                    $target->commit();
+                    break;
+                } catch (\Throwable $error) {
+                    if ($target->inTransaction()) {
+                        $target->rollBack();
+                    }
+                    if (!$this->isLockContention($error) || !isset($this->retrySeconds[$attempt])) {
+                        throw $error;
+                    }
+                    $wait = (int) $this->retrySeconds[$attempt];
+                    if ($wait > 0) {
+                        sleep($wait);
+                    }
                 }
-                $insert = $target->prepare('INSERT INTO bi_sync_tmp (match_type, match_key, val) VALUES ' . $placeholders);
-                $insert->execute($parameters);
             }
-
-            $updatedByKey = (int) $target->exec(
-                "UPDATE `bi_insight` b
-                 JOIN `bi_sync_tmp` t ON t.`match_type` = 'T' AND b.`tkt_num` = t.`match_key`
-                 SET b.`{$targetColumn}` = t.`val`"
-            );
-
-            // Linhas de reemissão do mesmo PNR (ex.: `GF2ZKL-1`): a chave `tkt_num`
-            // exata (`GF2ZKL`) não as alcança; casa por `localizador` + prefixo do
-            // `tkt_num` (`<locator>-%`). Não sobrepõe a atualização por chave exata.
-            $updatedByLocator = (int) $target->exec(
-                "UPDATE `bi_insight` b
-                 JOIN `bi_sync_tmp` t ON t.`match_type` = 'L'
-                   AND b.`localizador` = t.`match_key`
-                   AND b.`tkt_num` LIKE CONCAT(t.`match_key`, '-%')
-                 SET b.`{$targetColumn}` = t.`val`"
-            );
-
-            $target->commit();
-        } catch (\Throwable $error) {
-            $target->rollBack();
-            throw $error;
         } finally {
             $target->exec('DROP TEMPORARY TABLE IF EXISTS bi_sync_tmp');
         }
@@ -212,6 +274,48 @@ final class BiInsightSyncService
             'locator_keys' => count($locatorMap),
             'updated_rows' => $updatedByKey + $updatedByLocator,
         ];
+    }
+
+    /** Deadlock (1213) ou timeout de bloqueio (1205): vale tentar de novo. */
+    private function isLockContention(\Throwable $error): bool
+    {
+        if ($error instanceof \PDOException) {
+            $code = (int) ($error->errorInfo[1] ?? 0);
+            if ($code === 1205 || $code === 1213) {
+                return true;
+            }
+        }
+
+        return str_contains($error->getMessage(), 'Deadlock found') || str_contains($error->getMessage(), 'Lock wait timeout');
+    }
+
+    /**
+     * Chaves (sem prefixo IATA) das linhas da origem cuja `issue_date` está no período.
+     *
+     * @return array<string, true>
+     */
+    private function loadPeriodKeys(string $sourceTable, string $sourceColumn, bool $nullClears, string $initial, string $final): array
+    {
+        $sql = "SELECT DISTINCT `ticket_number`
+                FROM `{$sourceTable}`
+                WHERE `ticket_number` IS NOT NULL
+                  AND `ticket_number` <> ''
+                  AND `issue_date` BETWEEN :initial AND :final";
+        if (!$nullClears) {
+            $sql .= " AND `{$sourceColumn}` IS NOT NULL";
+        }
+        $statement = $this->sourceConnection->prepare($sql);
+        $statement->execute(['initial' => $initial, 'final' => $final]);
+
+        $keys = [];
+        while ($row = $statement->fetch()) {
+            $key = $this->stripIata(trim((string) $row['ticket_number']));
+            if ($key !== '') {
+                $keys[$key] = true;
+            }
+        }
+
+        return $keys;
     }
 
     /**

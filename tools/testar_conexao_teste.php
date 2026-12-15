@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Somente linha de comando.'); }
 
 /*
  * Diagnóstico do MySQL de TESTE antes de criar as tabelas: conexão, versão, TLS, privilégios

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Furk Cycle | Saúde da base</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=20261103b">
+</head>
+<body>
+  <nav class="topbar">
+    <div class="topbar-brand">
+      <img src="assets/img/logo.svg" alt="Logotipo" class="topbar-logo">
+      <span>Furk Cycle</span>
+    </div>
+    <div class="topbar-nav">
+      <a href="./" data-nav-link>Painel</a>
+      <a href="creditos-elegiveis.html" data-nav-link>Créditos elegíveis</a>
+      <div class="nav-group">
+        <button class="nav-toggle" type="button" aria-haspopup="true" aria-expanded="false">Status Dinâmicos</button>
+        <div class="nav-submenu">
+          <a href="consulta-localizador.html" data-nav-link>Consulta localizador</a>
+          <a href="status-dinamicos-leitura.html" data-nav-link>Status Dinâmicos Leitura</a>
+          <a href="rotina-continua.html" data-nav-link>Rotina Contínua</a>
+        </div>
+      </div>
+      <a href="reembolsos-elegiveis.html" data-nav-link>Reembolsos elegíveis</a>
+      <div class="nav-group">
+        <button class="nav-toggle" type="button" aria-haspopup="true" aria-expanded="false">Sales</button>
+        <div class="nav-submenu">
+          <a href="sales-leitura.html" data-nav-link>Sales Leitura</a>
+          <a href="sales-rotina-continua.html" data-nav-link>Rotina Contínua</a>
+        </div>
+      </div>
+      <div class="nav-group">
+        <button class="nav-toggle" type="button" aria-haspopup="true" aria-expanded="false">Sincronização</button>
+        <div class="nav-submenu">
+          <a href="sync-consolidada.html" data-nav-link>Consolidada</a>
+          <a href="sync-continua.html" data-nav-link>Consolidada Contínua</a>
+          <a href="sync-rotina.html" data-nav-link>Consolidada Contínua Recursiva</a>
+        </div>
+      </div>
+      <a href="rebookings.html" data-nav-link>Rebooking</a>
+      <a href="webhook.html" data-nav-link>Webhook</a>
+      <a href="configuracoes.html" data-nav-link>Configurações</a>
+      <a href="saude-base.html" data-nav-link class="active">Saúde da base</a>
+      <a href="usuarios.html" data-nav-link>Usuários</a>
+      <a href="guia.html" data-nav-link>Guia</a>
+    </div>
+    <div class="topbar-user">
+      <span data-user-name>Usuário autenticado</span>
+      <button class="btn btn-small btn-outline" type="button" data-action="logout">Sair</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="page-header">
+      <h1>Saúde da base</h1>
+    </div>
+    <p class="muted">Conferência automática dos dados da Furk e da <strong>bi_insight</strong>, gravada a cada execução das rotinas agendadas no servidor. Esta tela só <strong>consulta</strong>; não altera nenhum dado.</p>
+
+    <div class="cards">
+      <div class="card"><div class="card-title">Situação</div><div class="card-value" id="cardStatus">-</div></div>
+      <div class="card"><div class="card-title">Rotina diária (06:00)</div><div class="card-value" id="cardCompleta">-</div></div>
+      <div class="card"><div class="card-title">Correção horária da bi_insight</div><div class="card-value" id="cardHoraria">-</div></div>
+      <div class="card"><div class="card-title">Última conferência</div><div class="card-value" id="cardGerado">-</div></div>
+    </div>
+
+    <section class="panel" id="alertasPanel" hidden>
+      <h3>Atenção</h3>
+      <ul id="alertasLista"></ul>
+    </section>
+
+    <section class="panel">
+      <h3>Cobertura diária (por data de emissão)</h3>
+      <p class="muted" id="coberturaNota"></p>
+      <table class="table"><thead><tr><th>Tabela</th><th>Dias com volume abaixo do normal</th><th>Última atualização da Furk</th></tr></thead><tbody id="coberturaBody"></tbody></table>
+    </section>
+
+    <section class="panel">
+      <h3>bi_insight × Furk</h3>
+      <p class="muted" id="biNota"></p>
+      <table class="table"><thead><tr><th>Coluna</th><th>Linhas cobertas pela Furk</th><th>Divergentes</th></tr></thead><tbody id="biBody"></tbody></table>
+    </section>
+
+    <section class="panel">
+      <h3>Jobs</h3>
+      <p id="jobsTexto" class="muted">-</p>
+    </section>
+
+    <section class="panel">
+      <h3>Últimas execuções</h3>
+      <table class="table"><thead><tr><th>Rotina</th><th>Terminou em</th><th>Resultado</th><th>Erros</th><th>Duração</th></tr></thead><tbody id="historicoBody"></tbody></table>
+    </section>
+
+    <section id="result" class="panel" aria-live="polite" hidden></section>
+  </main>
+
+  <script src="assets/js/api.js?v=20261103b"></script>
+  <script src="assets/js/main.js?v=20261124a"></script>
+  <script src="assets/js/app.js?v=20261103b"></script>
+  <script src="assets/js/saude-base.js?v=20261215a"></script>
+</body>
+</html>

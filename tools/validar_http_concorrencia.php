@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Somente linha de comando.'); }
 
 /*
  * Teste HTTP da Fase 1 de concorrência: sobe o servidor embutido do PHP (127.0.0.1) com as variáveis
