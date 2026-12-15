@@ -62,6 +62,7 @@ final class CheckBaseService
 
         // 2. cobertura diária
         $cobertura = [];
+        $volume = [];
         $inicio = $hoje->modify('-' . ($dias + 56) . ' day')->format('Y-m-d');
         foreach (self::TABLES as $tabela => $nome) {
             $q = $this->db->prepare("SELECT issue_date d, COUNT(*) n FROM `$tabela` WHERE issue_date >= ? AND issue_date < ? GROUP BY issue_date");
@@ -71,6 +72,7 @@ final class CheckBaseService
                 $contagens[(string) $r['d']] = (int) $r['n'];
             }
             // crédito/reembolso só aparecem depois de um evento posterior à emissão: os últimos 14 dias ainda não "amadureceram"
+            $volume[$nome] = self::volume($contagens, $hoje, $dias);
             $anormais = self::diasAnormais($contagens, $hoje, $dias, in_array($nome, ['creditos', 'reembolsos'], true) ? 14 : 1);
             $cobertura[$nome] = $anormais;
             if ($anormais !== []) {
@@ -100,11 +102,33 @@ final class CheckBaseService
             'dias_bi' => $diasBi,
             'jobs' => ['recursiva_ativa' => $rot > 0, 'consolidada_ativa' => $job > 0, 'presos' => $presos, 'em_erro' => $emErro],
             'cobertura' => $cobertura,
+            'volume' => $volume,
             'defasagem' => $defasagem,
             'bi' => $bi,
             'alertas' => $alertas,
             'status' => $alertas === [] ? 'OK' : 'ATENCAO',
         ];
+    }
+
+    /**
+     * Quantidades por tabela (registros por data de emissão): ontem, média por dia nos últimos 7 dias e total no período.
+     *
+     * @param array<string, int> $contagens 'AAAA-MM-DD' => quantidade
+     * @return array{ontem: int, media_7d: float, total: int}
+     */
+    public static function volume(array $contagens, DateTimeImmutable $hoje, int $dias): array
+    {
+        $ontem = $contagens[$hoje->modify('-1 day')->format('Y-m-d')] ?? 0;
+        $ultimos7 = 0;
+        for ($i = 1; $i <= 7; $i++) {
+            $ultimos7 += $contagens[$hoje->modify("-$i day")->format('Y-m-d')] ?? 0;
+        }
+        $total = 0;
+        for ($i = 1; $i <= $dias; $i++) {
+            $total += $contagens[$hoje->modify("-$i day")->format('Y-m-d')] ?? 0;
+        }
+
+        return ['ontem' => $ontem, 'media_7d' => round($ultimos7 / 7, 1), 'total' => $total];
     }
 
     /**
