@@ -14,15 +14,21 @@ Hub corporativo desenvolvido para orquestrar o ciclo de vida financeiro e operac
 🎯 Problema de Negócio Resolvido
 
 Em operações de alto volume financeiro, a dependência de consultas manuais em plataformas externas e a falta de sincronização com o ERP interno geram gargalos operacionais, risco de perda de prazos (reembolsos/créditos) e falhas de conciliação.
+
 O Furk Cycle elimina o trabalho manual e garante a integridade da operação por meio de:
+
 • Consolidação Automatizada: Sincronização contínua de vendas, créditos, reembolsos e status dinâmicos para uma base local estruturada, alimentando automaticamente os painéis de Business Intelligence (bi_insight).
+
 • Operação Financeira Segura (Rebooking): Cruzamento de regras de elegibilidade diretamente na base do ERP (em modo somente leitura), exigindo prévia obrigatória antes do disparo real e acompanhamento assíncrono via Webhooks autenticados.
+
 • Resiliência e Controle de Concorrência: Execução em segundo plano por meio de workers (CLI) equipados com travas de exclusão (flock e ImportGuard), cursores de retomada e monitoramento de saúde da base (heartbeat), impedindo duplicidade de dados ou corrupção por cargas simultâneas.
 
 🏗️ Destaques de Arquitetura e Engenharia
 
 • Zero Dependência de Frameworks Pesados: Construído em PHP 8.2 puro com PDO, garantindo baixo custo de infraestrutura, alto desempenho e facilidade de auditoria de código.
+
 • Idempotência Ponta a Ponta: Reexecuções de janelas de importação não duplicam registros nem sobrescrevem históricos consolidados.
+
 • Segurança Corporativa (Hardening & LGPD): Autenticação via JWT (HS256 com validação estrita), proteção contra força bruta (LoginThrottle), isolamento de configurações sensíveis fora do diretório público e sanitização completa de dados pessoais na versão de vitrine.
 Nota de Engenharia: Projeto arquitetado e validado por Daniel Gonçalves (Daso Tecnologia), utilizando fluxos modernos de Spec-Driven Development e revisão estática assistida por IA para acelerar entregas mantendo rigor arquitetural.
 
