@@ -73,6 +73,8 @@ try {
         'role' => $user['role'],
         'iss' => $env->required('JWT_ISSUER'),
         'exp' => time() + $env->int('JWT_EXPIRATION_SECONDS', 3600),
+        // Hora do login: a renovação (refresh.php) recusa depois de SESSION_MAX_SECONDS (prazo máximo da sessão).
+        'auth_time' => time(),
     ];
 
     $token = JWT::encode($claims, $env->required('JWT_SECRET'), 'HS256');

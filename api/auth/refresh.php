@@ -33,11 +33,18 @@ try {
         throw new AuthenticationException('Sessão expirada. Faça login novamente.');
     }
 
+    // Prazo máximo da sessão (padrão 12 h desde o login): quem usa sem parar também precisa entrar de novo.
+    // Token emitido antes desta regra (sem auth_time) começa a contar agora: ninguém é derrubado no deploy.
+    $authTime = isset($claims['auth_time']) && is_numeric($claims['auth_time']) ? (int) $claims['auth_time'] : time();
+    if (time() - $authTime > max(600, $env->int('SESSION_MAX_SECONDS', 43200))) {
+        throw new AuthenticationException('Sua sessão chegou ao limite de horas. Faça login novamente.');
+    }
     $newClaims = [
         'sub' => (string) $claims['sub'],
         'role' => $currentRole,
         'iss' => $env->required('JWT_ISSUER'),
         'exp' => time() + $env->int('JWT_EXPIRATION_SECONDS', 3600),
+        'auth_time' => $authTime,
     ];
     $token = JWT::encode($newClaims, $env->required('JWT_SECRET'), 'HS256');
 
