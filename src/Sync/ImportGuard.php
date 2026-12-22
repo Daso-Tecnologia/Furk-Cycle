@@ -46,7 +46,13 @@ final class ImportGuard
         ['nome' => 'Sales → Rotina Contínua', 'tabela' => 'furk_sales_job', 'estados' => ['RUNNING'], 'lock' => 'furk_sales_routine'],
         ['nome' => 'Sincronização Consolidada', 'tabela' => 'furk_sync_job', 'estados' => ['QUEUED', 'RUNNING'], 'lock' => 'furk_sync_job_routine'],
         ['nome' => 'Sincronização Consolidada Contínua', 'tabela' => 'furk_sync_continuo_job', 'estados' => ['QUEUED', 'RUNNING'], 'lock' => 'furk_sync_continuo_routine'],
+        // Rotina diária agendada (tools/servidor/rotina_diaria.php): sem tabela de estado, só o lock que o script segura enquanto roda.
+        ['nome' => self::NOME_ROTINA_DIARIA, 'tabela' => '', 'estados' => [], 'lock' => self::ROTINA_DIARIA_LOCK],
     ];
+
+    /** Nome do lock que a rotina diária completa segura do início ao fim (o script usa o mesmo nome). */
+    public const ROTINA_DIARIA_LOCK = 'furk_rotina_diaria';
+    private const NOME_ROTINA_DIARIA = 'Rotina diária de atualização';
 
     private ?PDO $reader = null;
     private ?PDO $lockConnection = null;
@@ -165,6 +171,12 @@ final class ImportGuard
                 . implode(', ', $outras) . '). Aguarde terminar ou interrompa-a antes.',
             );
         }
+    }
+
+    /** A rotina diária completa (agendada no servidor) está rodando agora? Só leitura do lock. */
+    public function rotinaDiariaEmAndamento(): bool
+    {
+        return $this->lockOcupado(self::ROTINA_DIARIA_LOCK);
     }
 
     /** Recursiva "habilitada": RUNNING, STOP_REQUESTED ou ciclo em execução (lock ocupado). */
@@ -304,13 +316,15 @@ final class ImportGuard
                 $partes[] = $this->descricaoLeituraManual();
             } elseif ($nome === 'Sincronização Consolidada') {
                 $partes[] = $this->descricaoConsolidada();
+            } elseif ($nome === self::NOME_ROTINA_DIARIA) {
+                $partes[] = 'A rotina diária de atualização da base (Furk) está em andamento, o que leva cerca de 10 minutos.';
             } else {
                 $partes[] = "A rotina \"{$nome}\" está em andamento.";
             }
         }
 
         $texto = implode(' ', $partes) . ' Esta tarefa fica liberada quando terminar.';
-        if (array_diff($outras, ['Leitura manual']) !== [] && ($claims['role'] ?? null) === 'ADMIN') {
+        if (array_diff($outras, ['Leitura manual', self::NOME_ROTINA_DIARIA]) !== [] && ($claims['role'] ?? null) === 'ADMIN') {
             $texto .= ' Como administrador, você pode interromper a rotina na tela dela.';
         }
 
@@ -399,7 +413,7 @@ final class ImportGuard
     private function mensagemOutras(array $outras): string
     {
         $mensagem = 'Há outra sincronização em andamento (' . implode(', ', $outras) . '). Aguarde terminar para executar esta tarefa.';
-        if (array_diff($outras, ['Leitura manual']) !== []) {
+        if (array_diff($outras, ['Leitura manual', self::NOME_ROTINA_DIARIA]) !== []) {
             $mensagem .= ' Se for administrador, também pode interrompê-la na tela da própria rotina.';
         }
 
@@ -442,6 +456,9 @@ final class ImportGuard
     /** @param array<int, string> $estados valores constantes (nunca entrada do usuário) */
     private function estadoAtivo(string $tabela, array $estados): bool
     {
+        if ($tabela === '') {
+            return false;   // só o lock indica andamento
+        }
         if ($tabela === 'furk_sync_job') {
             return $this->consolidadaPendente();
         }

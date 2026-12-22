@@ -1,0 +1,7 @@
+/* Tela "Atualização por alterações": só o que não vem do app.css / sync-continua.css / saude-base.css. */
+.tabelas { margin: 12px 0; padding: 8px 12px; border: 1px solid #d5dbe3; border-radius: 8px; }
+.tabelas legend { padding: 0 6px; font-size: 13px; color: #4a5568; }
+.tabelas label { display: inline-block; margin: 4px 18px 4px 0; }
+#roteiroBox { margin-bottom: 16px; }
+.log-erro td { color: #8e1b10; }
+#cardPeriodo, #cardProxima { font-size: 18px; }

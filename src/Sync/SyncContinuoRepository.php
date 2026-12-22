@@ -150,6 +150,18 @@ final class SyncContinuoRepository
         return $statement->fetchAll();
     }
 
+    /** Minutos desde o último batimento do worker (relógio do banco, sem depender do fuso do PHP). */
+    public function heartbeatAgeMinutes(int $id): ?int
+    {
+        $statement = $this->connection->prepare(
+            'SELECT TIMESTAMPDIFF(MINUTE, COALESCE(heartbeat, updated_at, created_at), NOW()) FROM ' . self::TABLE_JOB . ' WHERE id = :id'
+        );
+        $statement->execute(['id' => $id]);
+        $value = $statement->fetchColumn();
+
+        return $value === false || $value === null ? null : (int) $value;
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function failedLogs(int $jobId): array
     {

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Furk Cycle | Saúde da base</title>
   <link rel="stylesheet" href="assets/css/app.css?v=20261103b">
+  <link rel="stylesheet" href="assets/css/saude-base.css?v=20261216b">
 </head>
 <body>
   <nav class="topbar">
@@ -56,7 +57,7 @@
     <div class="page-header">
       <h1>Saúde da base</h1>
     </div>
-    <p class="muted">Conferência automática dos dados da Furk e da <strong>bi_insight</strong>, gravada a cada execução das rotinas agendadas no servidor. Esta tela só <strong>consulta</strong>; não altera nenhum dado.</p>
+    <p class="muted">Conferência automática dos dados da Furk e da <strong>bi_insight</strong>, gravada a cada execução das rotinas agendadas. Diferenças na bi_insight são corrigidas automaticamente; quando for preciso agir, o roteiro e o botão aparecem aqui.</p>
 
     <div class="cards">
       <div class="card"><div class="card-title">Situação</div><div class="card-value" id="cardStatus">-</div></div>
@@ -68,6 +69,7 @@
     <section class="panel" id="alertasPanel" hidden>
       <h3>Atenção</h3>
       <ul id="alertasLista"></ul>
+      <div class="recuperacao" id="recuperacaoBox" hidden></div>
     </section>
 
     <section class="panel">
@@ -96,8 +98,8 @@
   </main>
 
   <script src="assets/js/api.js?v=20261103b"></script>
-  <script src="assets/js/main.js?v=20261124a"></script>
+  <script src="assets/js/main.js?v=20261215d"></script>
   <script src="assets/js/app.js?v=20261103b"></script>
-  <script src="assets/js/saude-base.js?v=20261215c"></script>
+  <script src="assets/js/saude-base.js?v=20261217a"></script>
 </body>
 </html>

@@ -171,7 +171,7 @@ final class CheckBaseService
             $esperado = [];
             foreach (self::BI_MAP as $alvo => [$tab, $col, $br, $strip, $nullClears]) {
                 $sql = "SELECT ticket_number, `$col` AS v FROM `$tab` WHERE ticket_number IS NOT NULL AND ticket_number <> ''"
-                    . ($nullClears ? '' : " AND `$col` IS NOT NULL") . ' ORDER BY issue_date ASC';
+                    . ($nullClears ? '' : " AND `$col` IS NOT NULL") . ' ORDER BY updated_at ASC, issue_date ASC';   // vigente: `updated_at` mais recente (Furk, 22/12/2026)
                 $mapa = [];
                 foreach ($this->db->query($sql) as $r) {
                     $k = self::stripIata(trim((string) $r['ticket_number']));

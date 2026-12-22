@@ -13,6 +13,8 @@ use RuntimeException;
 
 final class RefundEligibleImportService
 {
+    private ?LocalCreditLookup $localCredit = null;
+
     public function __construct(
         private readonly Env $env,
         private readonly PDO $connection,
@@ -143,6 +145,13 @@ final class RefundEligibleImportService
     {
         if ($ticketNumber === '') {
             return null;
+        }
+
+        // Crédito lido há pouco da própria Furk (mesma carga): evita 1 chamada à Furk por reembolso.
+        $this->localCredit ??= new LocalCreditLookup($this->connection, $this->env->int('FURK_REFUND_LOCAL_CREDIT_HOURS', 6));
+        $local = $this->localCredit->find($ticketNumber);
+        if ($local['found']) {
+            return $local['value'];
         }
 
         try {

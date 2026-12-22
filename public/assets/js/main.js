@@ -51,7 +51,52 @@ document.addEventListener('DOMContentLoaded', () => {
     setupSessionCountdown();
     setupSessionRefresh();
     setupAvisoCargas();
+    setupFaixaSaude();
 });
+
+// --- Faixa "Atenção na atualização da base" (todas as telas, menos a própria Saúde da base) ----------------
+// Só leitura: mostra os alertas de OPERAÇÃO (rotina diária parada/lenta/com erro, Recursiva ou Consolidada Contínua
+// ativas). Os alertas de dados (CheckBase) ficam só na tela Saúde da base, para não gerar ruído.
+const SAUDE_POLL_MS = 300000;
+
+async function atualizarFaixaSaude() {
+    let criticos = [];
+    try {
+        const data = await api.get('/api/cycle/saude/base.php');
+        criticos = Array.isArray(data && data.criticos) ? data.criticos : [];
+    } catch (e) {
+        criticos = [];   // consulta falhou: não mantém faixa possivelmente velha
+    }
+    let el = document.getElementById('faixa-saude');
+    if (criticos.length === 0) {
+        if (el) el.remove();
+        return;
+    }
+    if (!el) {
+        const container = document.querySelector('main.container') || document.querySelector('main');
+        if (!container) return;
+        el = document.createElement('div');
+        el.id = 'faixa-saude';
+        el.className = 'aviso-bloqueio';
+        el.setAttribute('role', 'alert');
+        container.insertBefore(el, container.firstChild);
+    }
+    const extra = criticos.length > 1 ? ` (+${criticos.length - 1} aviso(s))` : '';
+    el.textContent = 'Atenção na atualização da base: ' + criticos[0] + extra + ' ';
+    const link = document.createElement('a');
+    link.href = 'saude-base.html';
+    link.textContent = 'Ver Saúde da base';
+    el.appendChild(link);
+}
+
+function setupFaixaSaude() {
+    if (paginaAtual() === 'saude-base.html') return;
+    atualizarFaixaSaude();
+    setInterval(atualizarFaixaSaude, SAUDE_POLL_MS);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') atualizarFaixaSaude();
+    });
+}
 
 // --- Regra "a Recursiva manda" (aviso nas telas) ---------------------------
 // Enquanto a Sincronização Consolidada Contínua Recursiva estiver habilitada, as opções de

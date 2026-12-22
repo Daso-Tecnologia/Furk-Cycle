@@ -1,0 +1,14 @@
+/* Tela Saúde da base: lista de alertas mais afastada da borda e quadro destacado "Período a ler". */
+#alertasLista { padding-left: 36px; margin: 0 0 4px; }
+#alertasLista li { margin: 4px 0; }
+.recuperacao { margin-top: 16px; padding: 14px 16px; border: 2px solid #c0392b; border-left-width: 8px; border-radius: 8px; background: #fdecea; color: #4a1511; }
+.recuperacao[hidden] { display: none; }
+.recuperacao h4 { margin: 0 0 10px; font-size: 15px; color: #8e1b10; }
+.recuperacao .rec-item { margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px solid #f0c4be; }
+.recuperacao .rec-item:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.recuperacao .rec-titulo { font-weight: 600; margin: 0 0 4px; }
+.recuperacao .rec-periodo { font-size: 17px; font-weight: 700; margin: 2px 0 6px; }
+.recuperacao .rec-como { margin: 0 0 4px; font-size: 13px; }
+.recuperacao .rec-passos { margin: 4px 0 8px; padding-left: 28px; font-size: 14px; }
+.recuperacao .rec-passos li { margin: 4px 0; }
+.recuperacao code { display: block; padding: 6px 8px; background: #fff; border: 1px solid #e0b4ae; border-radius: 6px; font-size: 12px; word-break: break-all; }

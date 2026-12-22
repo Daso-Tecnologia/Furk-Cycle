@@ -77,6 +77,58 @@ final class RotinaExecucaoRepository
         return $row;
     }
 
+    /** Data (AAAA-MM-DD) do início da última execução SEM erro do tipo, ou null se nunca houve. */
+    public function lastOkDate(string $tipo): ?string
+    {
+        $stmt = $this->pdo->prepare("SELECT DATE(iniciado_em) FROM furk_rotina_execucao WHERE tipo = :tipo AND status = 'OK' ORDER BY id DESC LIMIT 1");
+        $stmt->execute(['tipo' => $tipo]);
+        $v = $stmt->fetchColumn();
+
+        return is_string($v) && $v !== '' ? $v : null;
+    }
+
+    /**
+     * Durações (segundos) das últimas execuções do tipo, da mais recente para a mais antiga.
+     *
+     * @return list<int>
+     */
+    public function recentSeconds(string $tipo, int $limit = 14): array
+    {
+        $limit = max(1, min(60, $limit));
+        $stmt = $this->pdo->prepare("SELECT segundos FROM furk_rotina_execucao WHERE tipo = :tipo AND status = 'OK' ORDER BY id DESC LIMIT $limit");
+        $stmt->execute(['tipo' => $tipo]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * A duração está crescendo? Compara a mais recente com a mediana das anteriores (precisa de 5+) e com um teto absoluto.
+     * Devolve a mensagem de alerta ou null.
+     *
+     * @param list<int> $duracoes da mais recente para a mais antiga
+     */
+    public static function alertaDuracao(array $duracoes, int $tetoSegundos = 1800): ?string
+    {
+        if ($duracoes === []) {
+            return null;
+        }
+        $ultima = $duracoes[0];
+        $minutos = (int) round($ultima / 60);
+        if ($ultima > $tetoSegundos) {
+            return "A rotina diária levou $minutos min na última execução (acima do limite de " . intdiv($tetoSegundos, 60) . " min): investigar o desempenho da base.";
+        }
+        $anteriores = array_slice($duracoes, 1);
+        if (count($anteriores) >= 5) {
+            sort($anteriores);
+            $mediana = $anteriores[intdiv(count($anteriores), 2)];
+            if ($mediana > 0 && $ultima > 2 * $mediana) {
+                return "A rotina diária levou $minutos min na última execução, mais que o dobro do habitual (" . (int) round($mediana / 60) . ' min).';
+            }
+        }
+
+        return null;
+    }
+
     /** @return list<array<string, mixed>> */
     public function history(int $limit = 24): array
     {

@@ -65,7 +65,7 @@ final class BiInsightSyncService
         $periodKeys = null;
         if ($initialIssueDate !== null && $finalIssueDate !== null) {
             // O período só define QUAIS chaves (bilhetes) serão atualizadas. O valor de cada chave vem da
-            // tabela INTEIRA (vence a linha de maior `issue_date`): o mesmo bilhete pode ter várias linhas
+            // tabela INTEIRA (vence a linha de `updated_at` mais recente; empate => maior `issue_date`): o mesmo bilhete pode ter várias linhas
             // com emissões diferentes (dado legítimo da Furk). Se o valor viesse só das linhas da faixa lida,
             // reler uma emissão antiga gravaria o status dela por cima do status da emissão mais recente
             // (achado de 15/12/2026: ISSUED sobrescrevendo NO_SHOW/REFUNDED).
@@ -77,7 +77,7 @@ final class BiInsightSyncService
 
     /**
      * Atualiza a bi_insight só para os bilhetes informados (modo incremental por updatedAt): o valor de cada
-     * chave vem da tabela inteira (maior `issue_date`), como em sync().
+     * chave vem da tabela inteira (linha vigente: `updated_at` mais recente; empate => maior `issue_date`), como em sync().
      *
      * @param list<string> $ticketNumbers números como gravados na origem (com ou sem prefixo IATA)
      * @return array{source_table: string, source_column: string, target_column: string, keys: int, locator_keys: int, updated_rows: int}
@@ -127,8 +127,9 @@ final class BiInsightSyncService
         // Garante que a "última ocorrência vence" seja a mais recente (status atual),
         // já que algumas tabelas-fonte têm várias linhas por ticket_number.
         // A ordenação é ASC porque o mapa é sobrescrito a cada linha: a última
-        // linha lida precisa ser a de maior `issue_date` (mais recente).
-        $sql .= " ORDER BY `issue_date` ASC";
+        // linha lida precisa ser a VIGENTE: a de `updated_at` mais recente, como orienta a Furk (22/12/2026);
+        // empate (a data de alteração não tem hora) => a de maior `issue_date`.
+        $sql .= " ORDER BY `updated_at` ASC, `issue_date` ASC";
         $statement = $this->sourceConnection->prepare($sql);
         $statement->execute($params);
 

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Furk Cycle | Atualização por alterações</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=20261103b">
+  <link rel="stylesheet" href="assets/css/sync-continua.css?v=20261103b">
+  <link rel="stylesheet" href="assets/css/saude-base.css?v=20261216b">
+  <link rel="stylesheet" href="assets/css/atualiza-alteracoes.css?v=20261216a">
+</head>
+<body>
+  <nav class="topbar">
+    <div class="topbar-brand">
+      <img src="assets/img/logo.svg" alt="Logotipo" class="topbar-logo">
+      <span>Furk Cycle</span>
+    </div>
+    <div class="topbar-nav">
+      <a href="./" data-nav-link>Painel</a>
+      <a href="creditos-elegiveis.html" data-nav-link>Créditos elegíveis</a>
+      <div class="nav-group">
+        <button class="nav-toggle" type="button" aria-haspopup="true" aria-expanded="false">Status Dinâmicos</button>
+        <div class="nav-submenu">
+          <a href="consulta-localizador.html" data-nav-link>Consulta localizador</a>
+          <a href="status-dinamicos-leitura.html" data-nav-link>Status Dinâmicos Leitura</a>
+          <a href="rotina-continua.html" data-nav-link>Rotina Contínua</a>
+        </div>
+      </div>
+      <a href="reembolsos-elegiveis.html" data-nav-link>Reembolsos elegíveis</a>
+      <div class="nav-group">
+        <button class="nav-toggle" type="button" aria-haspopup="true" aria-expanded="false">Sales</button>
+        <div class="nav-submenu">
+          <a href="sales-leitura.html" data-nav-link>Sales Leitura</a>
+          <a href="sales-rotina-continua.html" data-nav-link>Rotina Contínua</a>
+        </div>
+      </div>
+      <div class="nav-group">
+        <button class="nav-toggle" type="button" aria-haspopup="true" aria-expanded="false">Sincronização</button>
+        <div class="nav-submenu">
+          <a href="sync-consolidada.html" data-nav-link>Consolidada</a>
+          <a href="sync-continua.html" data-nav-link>Consolidada Contínua</a>
+          <a href="sync-rotina.html" data-nav-link>Consolidada Contínua Recursiva</a>
+          <a href="atualiza-alteracoes.html" data-nav-link class="active">Atualização por alterações</a>
+        </div>
+      </div>
+      <a href="rebookings.html" data-nav-link>Rebooking</a>
+      <a href="webhook.html" data-nav-link>Webhook</a>
+      <a href="configuracoes.html" data-nav-link>Configurações</a>
+      <a href="saude-base.html" data-nav-link>Saúde da base</a>
+      <a href="usuarios.html" data-nav-link>Usuários</a>
+      <a href="guia.html" data-nav-link>Guia</a>
+    </div>
+    <div class="topbar-user">
+      <span data-user-name>Usuário autenticado</span>
+      <button class="btn btn-small btn-outline" type="button" data-action="logout">Sair</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="page-header">
+      <h1>Atualização por alterações</h1>
+    </div>
+    <p class="muted">Pergunta à Furk <strong>o que mudou em cada dia</strong> (campo <em>updatedAt</em>) e atualiza a base só com isso, sem reler o período inteiro. Roda em <strong>segundo plano no servidor</strong>: você pode fechar a tela e sair do sistema. Se houver outra leitura em andamento, ela <strong>espera e segue sozinha</strong>.</p>
+
+    <div class="cards">
+      <div class="card"><div class="card-title">Estado</div><div class="card-value" id="cardEstado">-</div></div>
+      <div class="card"><div class="card-title">Período</div><div class="card-value" id="cardPeriodo">-</div></div>
+      <div class="card"><div class="card-title">Próxima leitura</div><div class="card-value" id="cardProxima">-</div></div>
+      <div class="card"><div class="card-title">Feitas</div><div class="card-value" id="cardFeitas">-</div></div>
+      <div class="card"><div class="card-title">Último sinal</div><div class="card-value" id="cardSinal">-</div></div>
+    </div>
+
+    <section id="roteiroBox" class="recuperacao" hidden></section>
+
+    <section class="panel">
+      <h3>Nova atualização</h3>
+      <form id="atualiza-form">
+        <div class="app-grid app-grid-3">
+          <div class="app-field">
+            <label for="initial-date">Data inicial (dia da alteração)</label>
+            <input id="initial-date" name="initialDate" type="text" required>
+          </div>
+          <div class="app-field">
+            <label for="final-date">Data final (até hoje)</label>
+            <input id="final-date" name="finalDate" type="text" required>
+          </div>
+          <div class="app-field">
+            <label for="mode">O que fazer</label>
+            <select id="mode" name="mode">
+              <option value="ENSAIO">Só medir (não grava nada)</option>
+              <option value="GRAVAR">Medir e atualizar a base</option>
+            </select>
+          </div>
+        </div>
+        <fieldset class="tabelas">
+          <legend>Tabelas</legend>
+          <label><input type="checkbox" name="tables" value="sales" checked> Vendas</label>
+          <label><input type="checkbox" name="tables" value="dynamicstatus" checked> Status Dinâmicos (bilhetes)</label>
+          <label><input type="checkbox" name="tables" value="credit" checked> Créditos</label>
+          <label><input type="checkbox" name="tables" value="refund" checked> Reembolsos</label>
+        </fieldset>
+        <p class="app-notice"><strong>Recomendado:</strong> primeiro «Só medir» e, vendo o que a Furk mudou, clicar em «Atualizar o que foi encontrado», que lê <strong>só os dias e tabelas com alteração</strong>. «Medir e atualizar» faz tudo de uma vez. Limite de 400 dias por pedido.</p>
+        <div class="toolbar-actions">
+          <button class="btn btn-primary" id="run-button" type="submit">Iniciar</button>
+          <button class="btn btn-outline" id="apply-button" type="button">Atualizar o que foi encontrado</button>
+          <button class="btn btn-outline" id="stop-button" type="button">Interromper</button>
+          <button class="btn btn-outline" id="resume-button" type="button">Retomar</button>
+          <button class="btn btn-outline" id="retry-button" type="button">Reprocessar falhos</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="progress" class="panel" hidden>
+      <h3>Progresso</h3>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div id="progress-body" class="muted">Aguardando…</div>
+    </section>
+
+    <section id="result" class="panel" aria-live="polite" hidden></section>
+
+    <section id="totais-panel" class="panel" hidden>
+      <h3>O que a Furk alterou, por tabela</h3>
+      <div class="table-scroll">
+        <table class="app-table">
+          <thead><tr><th>Tabela</th><th>Leituras</th><th>Registros na Furk</th><th>Novos na base</th><th>Alterados</th><th>Já iguais</th><th>Erros</th></tr></thead>
+          <tbody id="totais-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="log-panel" class="panel" hidden>
+      <h3>Últimas leituras</h3>
+      <div class="table-scroll">
+        <table class="app-table">
+          <thead><tr><th>Dia</th><th>Tabela</th><th>Status</th><th>Furk</th><th>Novos</th><th>Alterados</th><th>Iguais</th><th>Segundos</th><th>Erro</th></tr></thead>
+          <tbody id="log-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/api.js?v=20261103b"></script>
+  <script src="assets/js/main.js?v=20261215d"></script>
+  <script src="assets/js/app.js?v=20261103b"></script>
+  <script src="assets/js/date-field.js?v=20261103b"></script>
+  <script src="assets/js/atualiza-alteracoes.js?v=20261216a"></script>
+</body>
+</html>
